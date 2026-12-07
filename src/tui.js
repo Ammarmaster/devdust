@@ -1,5 +1,5 @@
 import readline from 'node:readline';
-import { rm } from 'node:fs/promises';
+import { rm, statfs } from 'node:fs/promises';
 import { ageInDays } from './format.js';
 import { renderFrame, sortTargets } from './ui.js';
 
@@ -36,6 +36,18 @@ export function runTui({ root, filter, staleDays, startScan }) {
 
   let current = null; // the target under the cursor, kept stable while rows re-sort
   let scheduled = false;
+  let closed = false;
+
+  async function refreshDiskSpace() {
+    try {
+      const { bavail, blocks, bsize } = await statfs(root);
+      state.diskSpace = { free: bavail * bsize, total: blocks * bsize };
+    } catch {
+      state.diskSpace = undefined;
+    }
+  }
+
+  refreshDiskSpace().then(schedule);
 
   function refreshList() {
     state.list = sortTargets(all.filter((t) => t.status === 'deleted' || filter(t)), state.sort);
@@ -51,13 +63,14 @@ export function runTui({ root, filter, staleDays, startScan }) {
 
   function draw() {
     scheduled = false;
+    if (closed) return;
     refreshList();
     const lines = renderFrame(state, out.columns || 80, out.rows || 24);
     out.write(`${ESC}H${lines.map((l) => `${l}${ESC}K`).join('\n')}${ESC}J`);
   }
 
   function schedule() {
-    if (scheduled) return;
+    if (scheduled || closed) return;
     scheduled = true;
     setTimeout(draw, 40);
   }
@@ -83,6 +96,7 @@ export function runTui({ root, filter, staleDays, startScan }) {
         t.selected = false;
         state.freed += t.bytes || 0;
         state.deleted++;
+        await refreshDiskSpace();
       } catch (err) {
         t.status = 'error';
         state.message = `Could not delete ${t.rel}: ${err.code || err.message}`;
@@ -101,6 +115,7 @@ export function runTui({ root, filter, staleDays, startScan }) {
     }, 80);
 
     function quit() {
+      closed = true;
       clearInterval(spinner);
       input.off('keypress', onKey);
       out.off('resize', draw);

@@ -74,6 +74,7 @@ export function renderFrame(state, cols, rows) {
   lines.push(
     ` ${c.bold(String(live.length))} folders · ${colorSize(total)} reclaimable` +
       (selected.length ? ` · ${c.bold(`${selected.length} selected (${formatBytes(selBytes)})`)}` : '') +
+      (state.diskSpace ? ` · ${formatBytes(state.diskSpace.free)} free of ${formatBytes(state.diskSpace.total)}` : '') +
       (state.freed ? ` · ${c.green(c.bold(`freed ${formatBytes(state.freed)}`))}` : ''),
   );
   lines.push('');
