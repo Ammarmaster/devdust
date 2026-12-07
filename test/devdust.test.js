@@ -126,6 +126,15 @@ test('renderFrame fits the terminal', () => {
   assert.ok(lines.some((l) => l.includes('a/') && l.includes('node_modules')));
 });
 
+test('renderFrame displays current free space and omits unavailable statistics', () => {
+  const state = { root: '/x', list: [], cursor: 0, offset: 0, scanning: false, dirs: 0, tick: 0, sort: 'size', mode: 'list', pending: [], freed: 0, staleDays: 30, message: '' };
+  const frame = (diskSpace) => renderFrame({ ...state, diskSpace }, 100, 20)[1];
+  assert.doesNotMatch(frame(undefined), /free of/);
+  assert.match(frame({ free: 0, total: 1024 ** 3 }), /0 B free of 1.0 GB/);
+  assert.match(frame({ free: 2 * 1024 ** 3, total: 8 * 1024 ** 3 }), /2.0 GB free of 8.0 GB/);
+  assert.match(frame({ free: 3 * 1024 ** 3, total: 8 * 1024 ** 3 }), /3.0 GB free of 8.0 GB/);
+});
+
 test('CLI --delete --yes removes matches and keeps everything else', () => {
   const root = fixture();
   try {
