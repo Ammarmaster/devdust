@@ -28,6 +28,7 @@ export const RULES = [
   { type: 'swift', dirs: ['.build'], markers: ['Package.swift'], rebuild: 'swift build' },
   { type: 'elixir', dirs: ['_build', 'deps'], markers: ['mix.exs'], rebuild: 'mix deps.get' },
   { type: 'zig', dirs: ['zig-out', 'zig-cache', '.zig-cache'], markers: ['build.zig'], rebuild: 'zig build' },
+  { type: 'terraform', dirs: ['.terraform'], markers: ['*.tf'], rebuild: 'terraform init' },
   { type: 'haskell', dirs: ['.stack-work'], markers: ['stack.yaml'], rebuild: 'stack build' },
 ];
 

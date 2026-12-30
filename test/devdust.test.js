@@ -39,6 +39,13 @@ function fixture() {
   file(root, 'app/android/.gradle/cache', 600);
   file(root, 'dotnet/Api.csproj', 1);
   file(root, 'dotnet/bin/Debug/api.dll', 250);
+  file(root, 'infra/main.tf', 2);
+  file(root, 'infra/.terraform/providers/provider', 100);
+  file(root, 'infra/terraform.tfstate', 5);
+  file(root, 'infra/terraform.tfstate.backup', 5);
+  file(root, 'infra/terraform.tfstate.d/staging/terraform.tfstate', 5);
+  file(root, 'infra/.terraform.lock.hcl', 5);
+  file(root, 'loose/.terraform/keep.txt', 10); // no .tf marker: untouched
   file(root, 'loose/target/notmine.txt', 10); // target without Cargo.toml / pom.xml: untouched
   file(root, 'repo/.git/node_modules/x', 10); // .git is never entered
   file(root, 'repo/package.json', 1);
@@ -80,6 +87,10 @@ test('matchRule needs the right marker next to the folder', () => {
   assert.equal(matchRule('build', new Set(['package.json'])), null);
   assert.equal(matchRule('bin', new Set(['Web.csproj']))?.type, 'dotnet');
   assert.equal(matchRule('target', new Set(['Cargo.toml']), ['node']), null);
+  assert.equal(matchRule('.terraform', new Set(['main.tf']))?.type, 'terraform');
+  assert.equal(matchRule('.terraform', new Set(['terraform.tfstate'])), null);
+  assert.equal(matchRule('.terraform', new Set(['main.tf']), ['node']), null);
+  assert.equal(matchRule('terraform.tfstate.d', new Set(['main.tf'])), null);
 });
 
 test('scan finds exactly the regenerable folders', async () => {
@@ -92,6 +103,7 @@ test('scan finds exactly the regenerable folders', async () => {
       'app/build',
       'crate/target',
       'dotnet/bin',
+      'infra/.terraform',
       'py/.venv',
       'py/env/inner/node_modules',
       'web/.next',
@@ -102,6 +114,9 @@ test('scan finds exactly the regenerable folders', async () => {
     assert.equal(byRel['crate/target'].type, 'rust');
     assert.equal(byRel['app/build'].type, 'flutter');
     assert.equal(byRel['app/android/.gradle'].type, 'gradle');
+    assert.equal(byRel['infra/.terraform'].type, 'terraform');
+    assert.equal(byRel['infra/.terraform'].rebuild, 'terraform init');
+    assert.equal(byRel['infra/.terraform'].bytes, 100);
     assert.ok(byRel['web/node_modules'].mtimeMs > 0);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -146,6 +161,39 @@ test('CLI --delete --yes removes matches and keeps everything else', () => {
     assert.ok(existsSync(path.join(root, 'web/build/keep.txt')));
     assert.ok(existsSync(path.join(root, 'py/.venv')));
     assert.ok(existsSync(path.join(root, 'loose/target/notmine.txt')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Terraform cleanup preserves configuration, lockfile and default local/workspace state', () => {
+  const root = fixture();
+  try {
+    const args = [BIN, root, '--only', 'terraform'];
+    const listing = spawnSync(process.execPath, [...args, '--json'], { encoding: 'utf8' });
+    assert.equal(listing.status, 0, listing.stderr);
+    const rows = JSON.parse(listing.stdout);
+    assert.equal(rows.length, 1);
+    assert.equal(path.basename(rows[0].path), '.terraform');
+    assert.equal(rows[0].type, 'terraform');
+
+    const dry = spawnSync(process.execPath, [...args, '--delete', '--dry-run'], { encoding: 'utf8' });
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.ok(existsSync(path.join(root, 'infra/.terraform/providers/provider')));
+
+    const result = spawnSync(process.execPath, [...args, '--delete', '--yes'], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!existsSync(path.join(root, 'infra/.terraform')));
+    for (const rel of [
+      'infra/main.tf',
+      'infra/.terraform.lock.hcl',
+      'infra/terraform.tfstate',
+      'infra/terraform.tfstate.backup',
+      'infra/terraform.tfstate.d/staging/terraform.tfstate',
+      'loose/.terraform/keep.txt',
+    ]) {
+      assert.ok(existsSync(path.join(root, rel)), rel);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

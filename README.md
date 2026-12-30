@@ -44,9 +44,20 @@ devdust only touches folders that your tools **rebuild on the next install or bu
 | swift | `.build` | `Package.swift` | `swift build` |
 | elixir | `_build` `deps` | `mix.exs` | `mix deps.get` |
 | zig | `zig-out` `zig-cache` `.zig-cache` | `build.zig` | `zig build` |
+| terraform | `.terraform` | `*.tf` | `terraform init` |
 | haskell | `.stack-work` | `stack.yaml` | `stack build` |
 
 A `build` folder next to `package.json` is **not** touched, because some projects commit it. A `target` folder with no `Cargo.toml` or `pom.xml` next to it is **not** touched either.
+
+For Terraform, the default local resource state (`terraform.tfstate`,
+`terraform.tfstate.backup`, `terraform.tfstate.d/`) and
+`.terraform.lock.hcl` are separate from the `.terraform/` cache and are not
+targets. See [Terraform's working directory documentation](https://developer.hashicorp.com/terraform/cli/init).
+The cache also records backend configuration and the selected workspace: after
+cleanup, rerun `terraform init` with the original backend settings and reselect
+the intended workspace before running a plan or apply. Do not select this
+cache if you have placed custom state or other non-regenerable files inside it,
+or while a Terraform operation is running.
 
 ## Usage
 

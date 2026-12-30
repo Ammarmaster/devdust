@@ -30,6 +30,7 @@ const TYPE_COLOR = {
   elixir: c.magenta,
   zig: c.yellow,
   haskell: c.magenta,
+  terraform: c.magenta,
 };
 
 export const colorType = (type) => (TYPE_COLOR[type] || ((s) => s))(type);
